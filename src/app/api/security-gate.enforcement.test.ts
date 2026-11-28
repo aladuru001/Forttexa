@@ -85,7 +85,10 @@ function operatorCookie() {
   const token = createSessionToken({
     email: "gate-route@fortexa.local",
     role: "operator",
+    // The payment routes are signer-only and bind the session to a wallet key.
+    roles: ["operator", "signer"],
     userId: OPERATOR_USER_ID,
+    publicKey: sourceKeypair.publicKey(),
     expiresInSeconds: 600,
   });
   return `${AUTH_COOKIE_KEY}=${token}`;
@@ -375,7 +378,9 @@ describe("shared enforcement gate across routes", () => {
           ip,
         ),
       );
-      expect(res.status).toBe(200);
+      // Admitted by the gate; the route itself rejects the bare payload
+      // (no decision reference), which is not what this test measures.
+      expect(res.status).not.toBe(429);
     }
 
     const denied = await submitSignedPost(
@@ -427,30 +432,34 @@ describe("shared enforcement gate across routes", () => {
       ),
     );
     expect(buildRes.status).toBe(200);
-    const buildPayload = (await buildRes.json()) as { ok?: boolean; xdr?: string };
+    const buildPayload = (await buildRes.json()) as {
+      ok?: boolean;
+      xdr?: string;
+      networkPassphrase?: string;
+      decisionId?: string;
+      quoteExpiresAt?: string;
+      buildAuthorization?: string;
+    };
     expect(buildPayload.ok).toBe(true);
     expect(typeof buildPayload.xdr).toBe("string");
 
-    const account = new Account(sourceKeypair.publicKey(), "100");
-    const tx = new TransactionBuilder(account, {
-      fee: "100",
-      networkPassphrase: Networks.TESTNET,
-    })
-      .addOperation(
-        Operation.payment({
-          destination: destinationKeypair.publicKey(),
-          asset: Asset.native(),
-          amount: "2.0000000",
-        }),
-      )
-      .setTimeout(30)
-      .build();
+    // Sign exactly what the build step returned and submit it with the
+    // authorization fields the console would send.
+    const tx = TransactionBuilder.fromXDR(
+      buildPayload.xdr as string,
+      buildPayload.networkPassphrase as string,
+    );
     tx.sign(sourceKeypair);
 
     const submitRes = await submitSignedPost(
       jsonRequest(
         "http://localhost/api/stellar/submit-signed",
-        { signedXdr: tx.toXDR() },
+        {
+          signedXdr: tx.toXDR(),
+          decisionId: buildPayload.decisionId,
+          quoteExpiresAt: buildPayload.quoteExpiresAt,
+          buildAuthorization: buildPayload.buildAuthorization,
+        },
         "10.77.6.3",
       ),
     );

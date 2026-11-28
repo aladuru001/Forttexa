@@ -73,7 +73,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const rawBody = (await request.json().catch(() => ({}))) as unknown;
+    const bodyResult = await readJsonBody(request);
+    if (!bodyResult.ok) {
+      return respond(request, {
+        route: "/api/auth/login",
+        startedAtMs,
+        status: 413,
+        body: { error: bodyResult.error, code: "payload_too_large" },
+        headers: rateLimitHeaders(rate),
+      });
+    }
+
+    const rawBody = bodyResult.data;
     requestBody = rawBody;
     const parsed = loginSchema.safeParse(rawBody);
 

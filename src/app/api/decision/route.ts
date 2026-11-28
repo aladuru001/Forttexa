@@ -99,6 +99,20 @@ export async function POST(request: NextRequest) {
     }
 
     const userId = auth.session.userId;
+
+    // The body was already read above for the gate; a request body can only be
+    // read once. Refuse an oversized one before any wallet lookup.
+    if (!bodyResult.ok) {
+      logWarn("Decision route payload too large", { ...context, userId });
+      return respond(request, {
+        route: "/api/decision",
+        startedAtMs,
+        status: 413,
+        body: { error: bodyResult.error },
+        headers: rateLimitHeaders(rate),
+      });
+    }
+
     if (!(await canPassDecisionGate(userId))) {
       logWarn("Decision route rejected revoked wallet", { ...context, userId });
       return respond(request, {
@@ -117,18 +131,6 @@ export async function POST(request: NextRequest) {
         startedAtMs,
         status: 401,
         body: { error: "No active wallet mapping found for this user." },
-        headers: rateLimitHeaders(rate),
-      });
-    }
-
-    // The body was already read above for the gate; a request body can only be read once.
-    if (!bodyResult.ok) {
-      logWarn("Decision route payload too large", { ...context, userId });
-      return respond(request, {
-        route: "/api/decision",
-        startedAtMs,
-        status: 413,
-        body: { error: bodyResult.error },
         headers: rateLimitHeaders(rate),
       });
     }
