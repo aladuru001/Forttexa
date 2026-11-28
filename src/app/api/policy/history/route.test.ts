@@ -2,12 +2,11 @@ import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-vi.mock("@/lib/storage/paths", () => {
-  const dir = `/tmp/fortexa-history-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  return {
-    getFortexaStoreDir: () => dir,
-    getFortexaStorePath: (fileName: string) => path.join(dir, fileName),
-  };
+// Point the real store at a throwaway directory. The audit store resolves paths
+// through `resolveContainedStorePath`, so the paths module is used unmocked.
+vi.hoisted(() => {
+  const base = process.env.TEMP ?? process.env.TMPDIR ?? "/tmp";
+  process.env.FORTEXA_STORE_DIR = `${base}/fortexa-history-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 });
 
 import { AUTH_COOKIE_KEY, createSessionToken } from "@/lib/auth/session";

@@ -16,6 +16,17 @@ import { logValidationFailure, toPublicValidationDetails } from "@/lib/validatio
 import { hasSensitiveField } from "@/lib/settings/save-safety";
 import { getStellarNetworkFingerprint, resolveStellarNetworkConfig } from "@/lib/stellar/network-config";
 
+/**
+ * True when two policies are the same once schema defaults are applied to both,
+ * so an unchanged export (which the import schema fills with defaults such as
+ * `memoRequiredDestinations`) is recognised as a round trip.
+ */
+function policiesAreEquivalent(left: unknown, right: unknown): boolean {
+  const a = policyConfigSchema.safeParse(left);
+  const b = policyConfigSchema.safeParse(right);
+  return a.success && b.success && JSON.stringify(a.data) === JSON.stringify(b.data);
+}
+
 export async function GET(request: NextRequest) {
   const startedAtMs = Date.now();
   const context = getRequestLogContext(request, "/api/policy");
@@ -138,7 +149,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Importing an unchanged export is a round trip, not a new policy revision.
-      if (JSON.stringify(imported.document.policy) === JSON.stringify(active.policy)) {
+      if (policiesAreEquivalent(imported.document.policy, active.policy)) {
         return jsonWithRequestContext(request, {
           route: "/api/policy",
           startedAtMs,
@@ -151,6 +162,16 @@ export async function POST(request: NextRequest) {
       const updated = await updatePolicyConfig(imported.document.policy, auth.session.userId, {
         expectedVersion: imported.document.version,
       });
+      return jsonWithRequestContext(request, {
+        route: "/api/policy",
+        startedAtMs,
+        status: 200,
+        body: updated,
+        headers: rateLimitHeaders(rate),
+      });
+    }
+
+    if (hasSensitiveField(bodyResult.data)) {
       return jsonWithRequestContext(request, {
         route: "/api/policy",
         startedAtMs,

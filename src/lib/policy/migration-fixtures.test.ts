@@ -19,16 +19,6 @@ function load(fixture: Fixture) {
   return normalizePolicy(policy);
 }
 
-function loadMigrated(fixture: Fixture) {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { _fixtureNote, ...policy } = fixture;
-  const migrated = parseStoredPolicy(policy);
-  if (!migrated.ok) {
-    throw new Error(`migration failed at version ${migrated.version}`);
-  }
-  return normalizePolicy(migrated.policy);
-}
-
 describe("policy migration fixtures — normalizePolicy", () => {
   describe("v0-missing-optional-fields: legacy policy missing riskThreshold, allowedHours, blockedTools", () => {
     it("fills missing riskThreshold with the safe default", () => {
@@ -155,9 +145,19 @@ describe("policy migration fixtures — normalizePolicy", () => {
       expect(result.ok).toBe(false);
     });
 
-    it("normalizes the migrated output of the legacy fixtures", () => {
-      expect(loadMigrated(legacyMissingArrays).perTxCapXLM).toBe(75);
-      expect(loadMigrated(missingOptionalFields).riskThreshold).toBe(defaultPolicyConfig.riskThreshold);
+    it("refuses legacy fixtures that omit required fields instead of widening them", () => {
+      // The strict stored-policy parser only fills a fixed set of optional
+      // defaults; it never invents rule arrays, caps or thresholds.
+      for (const fixture of [legacyMissingArrays, missingOptionalFields] as Fixture[]) {
+        const { _fixtureNote, ...policy } = fixture;
+        void _fixtureNote;
+        expect(parseStoredPolicy(policy).ok).toBe(false);
+      }
+    });
+
+    it("still normalizes the legacy fixtures for display with their stored values", () => {
+      expect(load(legacyMissingArrays).perTxCapXLM).toBe(75);
+      expect(load(missingOptionalFields).riskThreshold).toBe(defaultPolicyConfig.riskThreshold);
     });
   });
 
