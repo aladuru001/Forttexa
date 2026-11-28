@@ -5,10 +5,10 @@ import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth/require-auth";
 import {
   buildPaymentComparisonFromQuoteInput,
-  canPassDecisionGate,
   decisionAmountStroops,
   evaluateDecision,
 } from "@/lib/decision/engine";
+import { canPassDecisionGate } from "@/lib/decision/wallet-gate";
 import { jsonWithRequestContext } from "@/lib/observability/http";
 import {
   getRequestLogContext,

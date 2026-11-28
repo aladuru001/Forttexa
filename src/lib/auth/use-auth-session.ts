@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { parseWalletKeyFromSessionUser } from "@/lib/auth/session-wallet";
+import { parseWalletKeyFromSessionUser } from "@/lib/auth/session-wallet-client";
 
 type SessionPayload = {
   authenticated?: boolean;
