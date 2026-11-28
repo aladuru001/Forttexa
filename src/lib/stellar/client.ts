@@ -87,6 +87,7 @@ export function decodeSignedXdrSourceAccount(signedXdr: string): SignedXdrSource
     return { ok: false, reason: "malformed" };
   }
 
+  const isFeeBump = decoded instanceof FeeBumpTransaction;
   if (decoded instanceof FeeBumpTransaction) {
     decoded = decoded.innerTransaction;
   }
@@ -109,7 +110,7 @@ export function decodeSignedXdrSourceAccount(signedXdr: string): SignedXdrSource
   return {
     ok: true,
     sourceAccount: decoded.source,
-    isFeeBump: false,
+    isFeeBump,
     payment,
   };
 }
