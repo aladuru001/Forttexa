@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { GENESIS_HASH, computeEntryHash, verifyHashChain } from "@/lib/audit/hash-chain";
 import type { AuditPagination } from "@/lib/audit/pagination";
 import { runWithDatabase, runWithDatabaseStrict } from "@/lib/storage/db";
-import { getFortexaStoreDir, getFortexaStorePath, resolveContainedStorePath } from "@/lib/storage/paths";
+import { getFortexaStoreDir, resolveContainedStorePath } from "@/lib/storage/paths";
 import type { ContainedStorePath } from "@/lib/storage/paths";
 import type { AuditEntry, DailyUsage, DecisionType } from "@/lib/types/domain";
 
@@ -140,7 +140,6 @@ function applyFilter(
   });
 }
 
-const storePath = getFortexaStorePath(AUDIT_STORE_FILE_NAME);
 let fallbackMutationQueue = Promise.resolve();
 
 function withFallbackMutationLock<T>(operation: () => Promise<T>): Promise<T> {
@@ -183,6 +182,9 @@ async function readStore(): Promise<AuditStoreFile> {
 }
 
 async function writeStore(store: AuditStoreFile) {
+  // Resolve (and contain) the path at write time, exactly as reads do. A path
+  // fixed at import time goes stale when the data directory changes.
+  const storePath = await openAuditFileStore();
   const tempPath = `${storePath}.${randomUUID()}.tmp`;
   try {
     await fs.writeFile(tempPath, JSON.stringify(store, null, 2), "utf8");
