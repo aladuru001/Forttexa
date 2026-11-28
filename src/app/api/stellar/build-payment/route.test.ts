@@ -38,7 +38,8 @@ vi.mock("@stellar/stellar-sdk", async () => {
   };
 });
 
-vi.mock("@/lib/decision/engine", () => ({
+vi.mock("@/lib/decision/engine", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/decision/engine")>()),
   evaluateDecision: vi.fn(async () => ({
     decision: "APPROVE",
     explanation: "Fixture decision",

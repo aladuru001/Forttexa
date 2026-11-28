@@ -6,10 +6,12 @@ const { getUserWalletMock, evaluateDecisionMock } = vi.hoisted(() => ({
   evaluateDecisionMock: vi.fn(),
 }));
 
-vi.mock("@/lib/storage/user-wallet-store", () => ({
+vi.mock("@/lib/storage/user-wallet-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/storage/user-wallet-store")>()),
   getUserWallet: getUserWalletMock,
 }));
-vi.mock("@/lib/decision/engine", () => ({
+vi.mock("@/lib/decision/engine", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/decision/engine")>()),
   evaluateDecision: evaluateDecisionMock,
 }));
 
@@ -27,6 +29,7 @@ beforeEach(() => {
     riskFindings: [],
     requiresManualApproval: false,
     analyzerStatus: { isDegraded: false },
+    primaryRuleId: null,
   });
   vi.mocked(getUserWallet).mockResolvedValue({
     userId: "decision-operator-id",

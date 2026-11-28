@@ -16,6 +16,18 @@ vi.mock("@/lib/decision/engine", async (importOriginal) => {
   };
 });
 
+// The route requires an active wallet mapping for the session user.
+vi.mock("@/lib/storage/user-wallet-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/storage/user-wallet-store")>()),
+  getUserWallet: vi.fn(async (userId: string) => ({
+    userId,
+    publicKey: `G${"A".repeat(55)}`,
+    source: "external" as const,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  })),
+}));
+
 const { evaluateDecision } = await import("@/lib/decision/engine");
 const { AUTH_COOKIE_KEY, createSessionToken } = await import("@/lib/auth/session");
 const metrics = await import("@/lib/observability/metrics");

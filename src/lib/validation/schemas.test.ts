@@ -109,13 +109,18 @@ describe("validation schemas", () => {
     }
   });
 
-  it("requires an audit decision reference for signed payment submission", () => {
+  it("requires the decision reference the build step issued for signed payment submission", () => {
     const signedXdr = "A".repeat(20);
+    const buildFields = {
+      decisionId: "00000000-0000-4000-8000-000000000000",
+      quoteExpiresAt: "2099-01-01T00:00:00.000Z",
+      buildAuthorization: "payload.signature",
+    };
     expect(stellarSubmitSignedRequestSchema.safeParse({ signedXdr }).success).toBe(false);
-    expect(stellarSubmitSignedRequestSchema.safeParse({
-      signedXdr,
-      auditEntryId: "00000000-0000-4000-8000-000000000000",
-    }).success).toBe(true);
+    expect(
+      stellarSubmitSignedRequestSchema.safeParse({ signedXdr, decisionId: buildFields.decisionId }).success,
+    ).toBe(false);
+    expect(stellarSubmitSignedRequestSchema.safeParse({ signedXdr, ...buildFields }).success).toBe(true);
   });
 
   it("accepts valid agent plan request", () => {

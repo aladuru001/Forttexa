@@ -42,7 +42,8 @@ vi.mock("@stellar/stellar-sdk", async () => {
 });
 
 // Keep this fixture focused on the API handoff; the analyzer has separate tests.
-vi.mock("@/lib/decision/engine", () => ({
+vi.mock("@/lib/decision/engine", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/decision/engine")>()),
   evaluateDecision: vi.fn(async (action: { amountXLM: number }) => ({
     decision: action.amountXLM === 95 ? "WARN" : "APPROVE",
     explanation: "Fixture decision",

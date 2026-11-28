@@ -99,6 +99,16 @@ export async function POST(request: NextRequest) {
     }
 
     const userId = auth.session.userId;
+    const assignedWallet = await getUserWallet(userId);
+    if (!assignedWallet || "expired" in assignedWallet) {
+      return respond(request, {
+        route: "/api/decision",
+        startedAtMs,
+        status: 401,
+        body: { error: "No active wallet mapping found for this user." },
+        headers: rateLimitHeaders(rate),
+      });
+    }
 
     if (!(await canPassDecisionGate(userId))) {
       logWarn("Decision route rejected revoked wallet", { ...context, userId });
