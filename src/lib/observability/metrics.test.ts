@@ -446,7 +446,8 @@ describe("observability metrics", () => {
             return line.split(" ")[2];
           }
           if (line.startsWith("fortexa_")) {
-            return line.split("{")[0];
+            // Labelled series end the name at "{"; unlabelled counters at the value.
+            return line.split(/[{ ]/)[0];
           }
           return null;
         })
