@@ -171,13 +171,13 @@ export function verifySessionToken(token: string, options?: VerifySessionTokenOp
   }
 }
 
-export function getSessionFromRequest(request: NextRequest) {
+export function getSessionFromRequest(request: NextRequest, options?: VerifySessionTokenOptions) {
   const token = request.cookies.get(AUTH_COOKIE_KEY)?.value;
   if (!token) {
     return null;
   }
 
-  return verifySessionToken(token);
+  return verifySessionToken(token, options);
 }
 
 export function startSession(input: {
@@ -228,7 +228,9 @@ export function rotateSessionToken(session: AuthSession) {
   const token = createSessionToken({
     email: session.email,
     role: session.role,
+    roles: session.roles,
     userId: session.userId,
+    publicKey: session.publicKey,
     generation: rotated.generation,
     sessionId: session.sid,
   });

@@ -70,7 +70,7 @@ describe("wallet-auth challenge signing — reviewer evidence fixtures", () => {
   });
 
   // ── Case 3 ─────────────────────────────────────────────────────────────────
-  it("case 3 — replayed challenge: verifier explicitly rejects a second use of the same challengeId", async () => {
+  it("case 3 — replayed challenge: a second use of the same challengeId is rejected", async () => {
     process.env.FORTEXA_OPERATOR_WALLETS = AUTHORIZED_PUBLIC_KEY;
 
     const challenge = await createWalletChallenge(AUTHORIZED_PUBLIC_KEY);
@@ -84,8 +84,10 @@ describe("wallet-auth challenge signing — reviewer evidence fixtures", () => {
     const first = await verifyWalletChallenge(payload);
     expect(first.ok).toBe(true);
 
+    // A challenge is removed atomically when it is first presented, so a replay
+    // finds nothing to verify. It is rejected as "missing", never accepted.
     const second = await verifyWalletChallenge(payload);
-    expect(second).toEqual({ ok: false, code: "replayed" });
+    expect(second).toEqual({ ok: false, code: "missing" });
   });
 
   // ── Case 4 ─────────────────────────────────────────────────────────────────

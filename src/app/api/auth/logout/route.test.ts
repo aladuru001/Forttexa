@@ -39,7 +39,7 @@ async function refreshWith(token: string) {
 }
 
 function sessionIdOf(token: string) {
-  const session = verifySessionToken(token);
+  const session = verifySessionToken(token, { allowStaleGeneration: true });
   if (!session) {
     throw new Error("token does not verify");
   }
@@ -76,7 +76,8 @@ describe("logout invalidates the session server-side", () => {
     expect(response.cookies.get(AUTH_COOKIE_KEY)?.value).toBe("");
 
     // The captured cookie still carries a valid signature...
-    expect(verifySessionToken(oldCookie)).not.toBeNull();
+    expect(verifySessionToken(oldCookie, { allowStaleGeneration: true })).not.toBeNull();
+    expect(verifySessionToken(oldCookie)).toBeNull();
     // ...but the store has revoked it, which is what the session route reads.
     expect(await isSessionRevoked(sessionIdOf(oldCookie))).toBe(true);
     expect(await sessionFor(oldCookie)).toEqual({ authenticated: false });
@@ -113,11 +114,13 @@ describe("logout invalidates the session server-side", () => {
     const gen3 = (await refreshWith(gen2)).cookies.get(AUTH_COOKIE_KEY)?.value ?? "";
 
     expect(new Set([gen1, gen2, gen3]).size).toBe(3);
-    for (const token of [gen1, gen2, gen3]) {
-      expect((await sessionFor(token)).authenticated).toBe(true);
+    // Refresh rotates the session: only the newest generation is accepted.
+    expect((await sessionFor(gen3)).authenticated).toBe(true);
+    for (const token of [gen1, gen2]) {
+      expect(await sessionFor(token)).toEqual({ authenticated: false });
     }
 
-    // Log out with the oldest copy; the newest must die too.
+    // Log out with the oldest (rotated-out) copy; the newest must die too.
     await logoutWith(gen1);
 
     for (const token of [gen1, gen2, gen3]) {
@@ -135,7 +138,7 @@ describe("logout invalidates the session server-side", () => {
 
     // gen1 is long expired; gen2 is still inside its own lifetime.
     vi.setSystemTime(START + 30_000 + (SESSION_MAX_AGE_SECONDS - 60) * 1000);
-    expect(verifySessionToken(gen2)).not.toBeNull();
+    expect(verifySessionToken(gen2, { allowStaleGeneration: true })).not.toBeNull();
     expect(await sessionFor(gen2)).toEqual({ authenticated: false });
     expect((await refreshWith(gen2)).status).toBe(401);
   });

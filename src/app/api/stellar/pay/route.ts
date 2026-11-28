@@ -26,6 +26,17 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    // A wallet login signature must never double as authorization to pay, so
+    // this is checked before the role gate: a login-derived session is refused
+    // with the specific reason rather than a generic 403.
+    const rawPayload = (await request.json().catch(() => ({}))) as unknown;
+    if (isLoginAuthorizationPayload(rawPayload)) {
+      return NextResponse.json(
+        { error: "Login signatures cannot authorize a payment." },
+        { status: 400, headers: { ...rateLimitHeaders(rate), ...securityHeadersForRequest(request) } },
+      );
+    }
+
     const auth = requireAuth(request, { allowedRoles: ["signer"] });
 
     if (!auth.ok) {
@@ -42,14 +53,6 @@ export async function POST(request: NextRequest) {
     if (notReady) {
       return notReady;
     }
-    const rawPayload = (await request.json().catch(() => ({}))) as unknown;
-    if (isLoginAuthorizationPayload(rawPayload)) {
-      return NextResponse.json(
-        { error: "Login signatures cannot authorize a payment." },
-        { status: 400, headers: { ...rateLimitHeaders(rate), ...securityHeadersForRequest(request) } },
-      );
-    }
-
     const parsedPayload = stellarBuildPaymentRequestSchema.safeParse(rawPayload);
 
     if (!parsedPayload.success) {

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 
 import { requireActiveAuth } from "@/lib/auth/require-auth";
-import { createSessionToken } from "@/lib/auth/session";
+import { rotateSessionToken } from "@/lib/auth/session";
 import { jsonWithRequestContext } from "@/lib/observability/http";
 import { getRequestLogContext, logInfo, logWarn } from "@/lib/observability/logger";
 import { getUserWallet } from "@/lib/storage/user-wallet-store";
@@ -38,8 +38,10 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const assignedWallet = await getUserWallet(auth.session.userId);
-  if (!assignedWallet || ("expired" in assignedWallet && assignedWallet.expired)) {
+  // A wallet-bound session must still have an active wallet mapping. Sessions
+  // without a wallet key have no mapping to check.
+  const assignedWallet = sessionWallet ? await getUserWallet(auth.session.userId) : undefined;
+  if (sessionWallet && (!assignedWallet || ("expired" in assignedWallet && assignedWallet.expired))) {
     logWarn("Auth refresh wallet revoked or expired", { ...context, userId: auth.session.userId });
     const response = jsonWithRequestContext(request, {
       route: "/api/auth/refresh",
@@ -51,12 +53,25 @@ export async function POST(request: NextRequest) {
     return response;
   }
 
-  const token = createSessionToken({
-    email: auth.session.email,
-    role: auth.session.role,
-    userId: auth.session.userId,
-    publicKey: sessionWallet,
-  });
+  // Rotate within the same session: the new token keeps the session id, bumps
+  // the generation, and the previous generation can no longer be replayed.
+  const rotated = rotateSessionToken(auth.session);
+  if (!rotated) {
+    logWarn("Auth refresh rejected stale generation", {
+      ...context,
+      userId: auth.session.userId,
+      generation: auth.session.gen,
+    });
+    const response = jsonWithRequestContext(request, {
+      route: "/api/auth/refresh",
+      startedAtMs,
+      status: 401,
+      body: { error: "Unauthorized. Login required." },
+      noStore: true,
+    });
+    clearSessionCookie(response);
+    return response;
+  }
 
   const response = jsonWithRequestContext(request, {
     route: "/api/auth/refresh",
@@ -74,12 +89,13 @@ export async function POST(request: NextRequest) {
     noStore: true,
   });
 
-  setSessionCookie(response, token);
+  setSessionCookie(response, rotated.token);
 
   logInfo("Auth refresh success", {
     ...context,
     userId: auth.session.userId,
     role: auth.session.role,
+    generation: rotated.generation,
   });
 
   return response;

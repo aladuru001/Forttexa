@@ -109,7 +109,8 @@ describe("/api/auth/login challenge-signature flow", () => {
 
     expect(second.status).toBe(400);
     const payload = (await second.json()) as { error: string };
-    expect(payload.error).contain("already used");
+    // The first login spends the challenge, so the replay finds no challenge.
+    expect(payload.error).toContain("invalid or expired");
   });
 
   it("rejects expired challenges", async () => {
@@ -286,7 +287,7 @@ describe("/api/auth/login challenge-signature flow", () => {
 
       process.env.FORTEXA_AUTH_SECRET = "login-route-test-secret";
       process.env.FORTEXA_OPERATOR_WALLETS = AUTHORIZED_PUBLIC_KEY;
-      process.env.FORTEXA_AUTH_MAX_ATTEMPS = "2";
+      process.env.FORTEXA_AUTH_MAX_ATTEMPTS = "2";
       process.env.FORTEXA_AUTH_LOCK_MINUTES = "1";
 
       const userId = `wallet:${AUTHORIZED_PUBLIC_KEY}`;
