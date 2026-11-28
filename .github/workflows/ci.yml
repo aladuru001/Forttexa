@@ -73,13 +73,14 @@ jobs:
 
       # Fixture-backed run: exercises the checker with safe CI fixtures only.
       # Expects the valid fixture to pass and the invalid fixture to fail.
-      # No real secrets are used; fixtures live under fixtures/production-readiness/.
+      # No real secrets are used; the fixtures are built into the checker
+      # (runReadinessFixture) and selected with FORTEXA_READINESS_FIXTURE.
       - name: Production readiness checker (fixtures)
-        run: npm run check:production-readiness -- --config fixtures/production-readiness/valid.json
+        run: FORTEXA_READINESS_FIXTURE=valid npm run check:production-readiness
 
       - name: Production readiness checker expected failure (fixtures)
         run: |
-          if npm run check:production-readiness -- --config fixtures/production-readiness/invalid.json; then
+          if FORTEXA_READINESS_FIXTURE=invalid npm run check:production-readiness; then
             echo "Expected production readiness checker to fail on invalid fixture" >&2
             exit 1
           fi

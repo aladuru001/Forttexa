@@ -320,6 +320,7 @@ export function runReadinessFixture(
     FORTEXA_OPERATOR_WALLETS: "G" + "A".repeat(55),
     DATABASE_URL: "postgres://fixture.invalid/fortexa",
     REDIS_URL: "redis://fixture.invalid:6379",
+    FORTEXA_BLOCKLIST_URL: "https://blocklist.fixture.invalid/feed.json",
   };
 
   if (fixture === "valid") {
